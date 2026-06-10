@@ -28,6 +28,7 @@ class SkillStructureTests(unittest.TestCase):
             "LICENSE",
             ".gitignore",
             "install.ps1",
+            "PERSONAL_ZOTERO_WORKFLOW.md",
             ".claude-plugin/plugin.json",
             ".claude-plugin/marketplace.json",
             "src/agents/openai.yaml",
@@ -42,6 +43,8 @@ class SkillStructureTests(unittest.TestCase):
             "src/scripts/reference_inventory.py",
             "src/scripts/citation_bank_check.py",
             "src/scripts/word_guard.py",
+            "src/scripts/zotero_bridge.py",
+            "src/scripts/zotero_guard.py",
             "src/scripts/sync_local_installs.py",
             "src/scripts/paperspine_update.py",
             "src/scripts/_paper_spine_utils.py",
@@ -135,6 +138,8 @@ class SkillStructureTests(unittest.TestCase):
             "dist/claude/skills/paper-spine-audit/scripts/artifact_check.py",
             "dist/claude/skills/paper-spine-audit/scripts/citation_bank_check.py",
             "dist/claude/skills/paper-spine-latex/scripts/word_guard.py",
+            "dist/claude/skills/paper-spine-latex/scripts/zotero_bridge.py",
+            "dist/claude/skills/paper-spine-latex/scripts/zotero_guard.py",
             "dist/claude/skills/paper-spine-audit/scripts/word_guard.py",
             "dist/claude/skills/paper-spine/references/orchestrator-branch-map.md",
             "dist/claude/skills/paper-spine-research/references/flash-pro-research.md",
@@ -151,6 +156,8 @@ class SkillStructureTests(unittest.TestCase):
             "dist/claude/skills/paper-spine-update/scripts/paperspine_update.py",
             "dist/claude/skills/paper-spine-update/paperspine_version.json",
             "dist/codex/skills/paper-spine-citation/scripts/citation_bank_check.py",
+            "dist/codex/skills/paper-spine-citation/scripts/zotero_bridge.py",
+            "dist/codex/skills/paper-spine-latex/scripts/zotero_guard.py",
             "dist/codex/skills/paper-spine-update/scripts/paperspine_update.py",
             "dist/codex/skills/paper-spine-research/scripts/reference_inventory.py",
             "dist/openclaw/skills/paper-spine-citation/scripts/citation_bank_check.py",
@@ -240,5 +247,3 @@ class SkillStructureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-

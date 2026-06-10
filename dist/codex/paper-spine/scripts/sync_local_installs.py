@@ -34,6 +34,14 @@ SUITE_SKILLS = (
     "paper-spine-update",
 )
 
+ZOTERO_TOOL_SKILLS = (
+    "paper-spine",
+    "paper-spine-citation",
+    "paper-spine-latex",
+    "paper-spine-audit",
+)
+ZOTERO_TOOL_FILES = ("zotero_bridge.py", "zotero_guard.py")
+
 
 def parse_args() -> argparse.Namespace:
     home = Path.home()
@@ -198,6 +206,21 @@ def sync_dist_only() -> None:
             if dist_copy.is_file():
                 shutil.copy2(src_file, dist_copy)
                 synced += 1
+
+    for filename in ZOTERO_TOOL_FILES:
+        source = src_scripts / filename
+        if not source.is_file():
+            continue
+        for host in ("codex", "claude", "openclaw"):
+            for skill in ZOTERO_TOOL_SKILLS:
+                target = dist_root / host / "skills" / skill / "scripts" / filename
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+                synced += 1
+        legacy = dist_root / "codex" / "paper-spine" / "scripts" / filename
+        legacy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, legacy)
+        synced += 1
 
     synced += sync_skill_files_across_hosts(dist_root)
 

@@ -265,6 +265,12 @@ For a non-mutating check:
 python scripts/paperspine_update.py --check-only
 ```
 
+When using the personal Zotero branch, follow the update, merge, and reinstall
+sequence in [`PERSONAL_ZOTERO_WORKFLOW.md`](PERSONAL_ZOTERO_WORKFLOW.md).
+The official update skill installs the official release and may temporarily
+replace the personal installed build, but it does not delete the personal Git
+branch.
+
 ## Local Reference Reading
 
 Reference collection is no longer network-only. The config field
@@ -289,6 +295,44 @@ python src/scripts/reference_inventory.py . --output-dir paper_rewriting_output 
 PaperSpine may read user-provided PDFs, downloaded papers, BibTeX/RIS files,
 templates, notes, and school or competition documents. It must not bypass
 paywalls or private database access.
+
+## Zotero Personal Workflow
+
+A personal branch can generate an article-scoped Zotero exchange package:
+
+```json
+{
+  "citation_backend": "zotero",
+  "word_citation_mode": "zotero_ready",
+  "zotero_collection": "Article title",
+  "zotero_import_paths": ["references.ris"],
+  "zotero_pdf_paths": ["reference_pdfs"]
+}
+```
+
+Build it with:
+
+```powershell
+python src/scripts/zotero_bridge.py paper_rewriting_output `
+  --collection "Article title" `
+  --import-path references.ris `
+  --pdf-dir reference_pdfs `
+  --manuscript paper_rewriting_output/final_paper/main.tex
+```
+
+The package contains RIS, BibTeX, citation-key mapping, PDF attachment mapping,
+missing-metadata checks, and an incremental update report. Later additions are
+deduplicated by DOI, citation key, then normalized title and year.
+
+Zotero remains authoritative for its application database and real dynamic Word
+fields. Detect fields before editing:
+
+```powershell
+python src/scripts/zotero_guard.py paper_rewriting_output/final_paper/paper_zotero.docx --require-fields
+```
+
+When fields exist, preserve `paper_zotero.docx`, edit it locally, and use Zotero
+`Refresh`; rebuilding the whole document would remove the fields.
 
 ## Citation Support Bank
 
@@ -369,6 +413,15 @@ paper_rewriting_output/
     figures/
     paper.docx              # optional Word output
     paper.pdf               # generated when a LaTeX compiler is available
+  zotero/                   # generated when citation_backend=zotero
+    references.ris
+    references.bib
+    references.json
+    citation_map.json
+    pdf_attachment_map.csv
+    missing_metadata.csv
+    zotero_import_guide.md
+    zotero_update_report.md
   translation_package/       # optional for English output
 ```
 
@@ -402,6 +455,12 @@ Check Word output:
 
 ```powershell
 python src/scripts/word_guard.py paper_rewriting_output/final_paper/paper.docx --markdown
+```
+
+Check Zotero dynamic fields:
+
+```powershell
+python src/scripts/zotero_guard.py paper_rewriting_output/final_paper/paper_zotero.docx --markdown
 ```
 
 Check local reference indexing:

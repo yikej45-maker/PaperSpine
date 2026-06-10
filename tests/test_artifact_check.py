@@ -285,6 +285,39 @@ class ArtifactCheckTests(unittest.TestCase):
             self.assertIn("final_paper/paper.docx", result.stdout)
             self.assertIn("word_report.md", result.stdout)
 
+    def test_zotero_workflow_requires_exchange_package_and_ready_word(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            config = {
+                "workflow": "build_from_materials",
+                "tier": "flash",
+                "word_output": "docx",
+                "citation_backend": "zotero",
+                "word_citation_mode": "zotero_ready",
+            }
+            write_artifacts(output, COMMON_ARTIFACTS + BUILD_ARTIFACTS, config)
+            write_final_tex(output, docx=True)
+            write_artifact(output, "word_report.md")
+            result = run_check(output, "build_from_materials", "--pdf-policy", "never")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("zotero/references.ris", result.stdout)
+            self.assertIn("final_paper/paper_zotero_ready.docx", result.stdout)
+
+            zotero_names = [
+                "zotero/references.ris",
+                "zotero/references.bib",
+                "zotero/references.json",
+                "zotero/citation_map.json",
+                "zotero/pdf_attachment_map.csv",
+                "zotero/missing_metadata.csv",
+                "zotero/zotero_import_guide.md",
+                "zotero/zotero_update_report.md",
+                "final_paper/paper_zotero_ready.docx",
+            ]
+            write_artifacts(output, zotero_names, config)
+            result = run_check(output, "build_from_materials", "--pdf-policy", "never")
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+
     def test_english_translation_package_requires_all_common_and_build_translations(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)
@@ -349,4 +382,3 @@ class ArtifactCheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

@@ -27,6 +27,7 @@ unless rewrite/build outputs require it.
   deliverables
 - optional `paper_rewriting_output/final_paper/paper.docx` plus
   `paper_rewriting_output/word_report.md`
+- optional Zotero exchange artifacts and a Zotero-ready/protected Word copy
 
 ## Rules
 
@@ -73,6 +74,16 @@ unless rewrite/build outputs require it.
   paper_rewriting_output/word_report.md` and fix failures before presenting
   the Word file as usable. If word_guard reports 0 paragraphs, check that
   images are in supported formats (PNG/JPG) and the `figures/` directory exists.
+- Zotero modes:
+  - `static`: normal rendered citations; Zotero cannot refresh them.
+  - `zotero_ready`: keep citation keys and the exchange package, and copy the
+    reviewed Word file to `paper_zotero_ready.docx` for Zotero plugin takeover.
+  - `zotero_fields`: run
+    `python scripts/zotero_guard.py final_paper/paper_zotero.docx --require-fields`.
+    If fields are detected, never replace the document with a fresh Pandoc or
+    python-docx build. Edit locally and let Zotero Refresh update numbering.
+  - PaperSpine must not synthesize `ZOTERO_ITEM CSL_CITATION` fields. Only the
+    Zotero Word plugin creates authoritative dynamic citation fields.
 - To keep Word output faithful, prevent these common pandoc errors:
   - Flatten `\input`/`\include` first (e.g. `latexpand main.tex > flat.tex`),
     then convert the flattened file; pandoc does not pull sub-files in reliably.
