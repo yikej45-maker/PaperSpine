@@ -6,7 +6,16 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "scripts"))
-from humanize_check import HumanizeCheckResult, check_matrix, count_connectors, to_markdown
+from humanize_check import (
+    HumanizeCheckResult,
+    check_matrix,
+    count_connectors,
+    decorative_dash_separator,
+    emphasis_quote_paragraphs,
+    figure_table_restatements,
+    short_body_paragraphs,
+    to_markdown,
+)
 
 
 class HumanizeCheckTests(unittest.TestCase):
@@ -58,6 +67,53 @@ class HumanizeCheckTests(unittest.TestCase):
         result.manuscript_paragraphs = 10
         md = to_markdown(result)
         self.assertIn("PASS", md)
+        self.assertIn("Short body paragraphs", md)
+
+    def test_short_chinese_body_paragraph_is_flagged(self) -> None:
+        text = "这是一个不足八十字、且没有与前后论证合并的普通正文段落。"
+        findings = short_body_paragraphs(text, "zh")
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].line, 1)
+
+    def test_short_format_blocks_are_exempt(self) -> None:
+        text = (
+            "# 标题\n\n"
+            "**关键词：** 教学改革；Python\n\n"
+            "**图1 教学流程**\n\n"
+            "| 列1 | 列2 |\n|---|---|\n| A | B |\n\n"
+            "**参考文献**\n\n[1] 示例文献。"
+        )
+        self.assertEqual(short_body_paragraphs(text, "zh"), [])
+
+    def test_necessary_short_figure_lead_is_exempt(self) -> None:
+        text = "课程资源之间的关系见图1。\n\n![图1](figure.png)\n\n**图1 课程资源关系**"
+        self.assertEqual(short_body_paragraphs(text, "zh"), [])
+
+    def test_emphasis_quotes_are_flagged_but_definition_is_exempt(self) -> None:
+        text = (
+            "课程目标不能只写成“掌握知识”，还应转换为可观察的学习产出。\n\n"
+            "本文将“过程证据”定义为任务实施中形成的代码、日志和中间结果。"
+        )
+        findings = emphasis_quote_paragraphs(text, "zh")
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].line, 1)
+
+    def test_figure_restatement_after_caption_is_flagged(self) -> None:
+        text = (
+            "![图1](figure.png)\n\n"
+            "**图1 课程实施流程**\n\n"
+            "图1展示了问题导入、数据处理、代码实践和评价反馈之间的关系。"
+        )
+        findings = figure_table_restatements(text, "zh")
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].line, 5)
+
+    def test_markdown_table_separator_is_not_a_decorative_dash(self) -> None:
+        text = "| 列1 | 列2 |\n|---|---|\n| A | B |"
+        self.assertIsNone(decorative_dash_separator(text))
+
+    def test_decorative_em_dash_is_detected(self) -> None:
+        self.assertIsNotNone(decorative_dash_separator("正文\n\n————\n\n下一段"))
 
     def test_json_output(self) -> None:
         import json

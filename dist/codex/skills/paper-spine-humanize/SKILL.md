@@ -54,15 +54,32 @@ tier-specific directives mapped to the 5 detection dimensions:
 D1-Sentence Length / D2-Paragraph Structure / D3-Information Density /
 D4-Connector Frequency / D5-Term-Context Matching.
 
+For Chinese academic writing, also enforce these structural rules:
+
+- Do not put ordinary words in Chinese quotation marks merely for emphasis.
+  Preserve genuine direct quotations, formally defined terms, titles, and
+  necessary names. Rewrite the sentence naturally instead of mechanically
+  deleting punctuation.
+- A normal body paragraph shorter than 80 Chinese characters should normally
+  be merged with the preceding/following argument or developed into a complete
+  reasoning unit. Exempt headings, captions, tables, formulas, keywords,
+  author metadata, references, block quotations, and necessary short
+  figure/table lead-ins.
+- Introduce a figure or table before it by explaining why the reader needs it.
+  After a framework or process figure, do not start a separate paragraph with
+  `图X所示`, `图X展示`, `表X表明`, or a node-by-node restatement. Keep only a
+  new inference or transition after the figure/table.
+
 ## Verification
 
 ```bash
 python scripts/humanize_check.py paper_rewriting_output --markdown --write
 ```
 
-Produces `paper_rewriting_output/humanize_report.md`.  Checks matrix coverage
-against total paragraphs, scans sentence-length distribution and connector
-density, and flags remaining AI patterns.
+Produces `paper_rewriting_output/humanize_report.md`. Checks matrix coverage,
+sentence-length distribution, connector density, short Chinese body
+paragraphs, possible emphasis-only quotation marks, and figure/table
+restatements. Findings include source line numbers when available.
 
 ## Integration
 

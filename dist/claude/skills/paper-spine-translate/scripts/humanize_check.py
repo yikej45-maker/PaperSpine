@@ -43,6 +43,145 @@ def _split_paragraphs(text: str) -> list[str]:
     return [re.sub(r"\s+", " ", p).strip() for p in parts if len(p.strip()) > MIN_PARAGRAPH_CHARS]
 
 
+@dataclass
+class ManuscriptParagraph:
+    line: int
+    text: str
+    kind: str
+
+
+def _plain_text(text: str) -> str:
+    text = re.sub(r"\[[0-9]+(?:[-—,，、][0-9]+)*\]", "", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+    text = re.sub(r"[#*`>|_~\s]", "", text)
+    return text
+
+
+def _classify_paragraph(lines: list[str], in_references: bool) -> str:
+    first = lines[0].strip()
+    if in_references or re.match(r"^\[\d+\]", first):
+        return "reference"
+    if first.startswith("#"):
+        return "heading"
+    if first.startswith("!["):
+        return "image"
+    if re.match(r"^\*\*(?:图|表)\s*\d+", first):
+        return "caption"
+    if all(line.lstrip().startswith("|") for line in lines):
+        return "table"
+    if first.startswith(">"):
+        return "quotation"
+    if first.startswith(("作者：", "单位：", "**关键词", "关键词：")):
+        return "metadata"
+    if first.startswith(("$$", r"\[", r"\begin{equation}", r"\begin{align}")):
+        return "formula"
+    return "body"
+
+
+def manuscript_paragraphs(text: str) -> list[ManuscriptParagraph]:
+    paragraphs: list[ManuscriptParagraph] = []
+    current: list[str] = []
+    start_line = 1
+    in_references = False
+
+    def flush() -> None:
+        nonlocal current
+        if not current:
+            return
+        joined = re.sub(r"\s+", " ", " ".join(current)).strip()
+        paragraphs.append(
+            ManuscriptParagraph(start_line, joined, _classify_paragraph(current, in_references))
+        )
+        current = []
+
+    for line_no, raw in enumerate(text.splitlines() + [""], start=1):
+        stripped = raw.strip()
+        if stripped in {"**参考文献**", "# 参考文献", "## 参考文献", "References"}:
+            flush()
+            in_references = True
+        if stripped:
+            if not current:
+                start_line = line_no
+            current.append(raw)
+        else:
+            flush()
+    return paragraphs
+
+
+def is_figure_table_lead(paragraph: ManuscriptParagraph, next_paragraph: ManuscriptParagraph | None) -> bool:
+    if next_paragraph is None or next_paragraph.kind not in {"image", "caption", "table"}:
+        return False
+    return bool(re.search(r"(?:见|如|具体.*(?:见|如)|结果.*(?:见|如))\s*(?:图|表)\s*\d+", paragraph.text))
+
+
+def short_body_paragraphs(text: str, lang: str) -> list[ManuscriptParagraph]:
+    if lang != "zh":
+        return []
+    paragraphs = manuscript_paragraphs(text)
+    findings: list[ManuscriptParagraph] = []
+    for index, paragraph in enumerate(paragraphs):
+        if paragraph.kind != "body":
+            continue
+        next_paragraph = paragraphs[index + 1] if index + 1 < len(paragraphs) else None
+        if is_figure_table_lead(paragraph, next_paragraph):
+            continue
+        if len(_plain_text(paragraph.text)) < MIN_BODY_PARAGRAPH_CHARS:
+            findings.append(paragraph)
+    return findings
+
+
+def emphasis_quote_paragraphs(text: str, lang: str) -> list[ManuscriptParagraph]:
+    if lang != "zh":
+        return []
+    allowed_before = re.compile(
+        r"(?:定义为|称为|术语|原文|指出|写道|认为|题为|以下简称|直接引用).{0,12}$"
+    )
+    allowed_after = re.compile(r"^.{0,8}(?:定义为|称为|这一术语|以下简称)")
+    findings: list[ManuscriptParagraph] = []
+    for paragraph in manuscript_paragraphs(text):
+        if paragraph.kind != "body":
+            continue
+        suspicious = False
+        for match in re.finditer(r"“[^”\n]{1,80}”", paragraph.text):
+            before = paragraph.text[:match.start()]
+            after = paragraph.text[match.end():]
+            if not allowed_before.search(before) and not allowed_after.search(after):
+                suspicious = True
+                break
+        if suspicious:
+            findings.append(paragraph)
+    return findings
+
+
+def figure_table_restatements(text: str, lang: str) -> list[ManuscriptParagraph]:
+    if lang != "zh":
+        return []
+    paragraphs = manuscript_paragraphs(text)
+    findings: list[ManuscriptParagraph] = []
+    pattern = re.compile(r"^(?:图|表)\s*\d+\s*(?:所示|展示|表明|体现|反映|将)")
+    for index, paragraph in enumerate(paragraphs):
+        if paragraph.kind != "body" or not pattern.search(paragraph.text):
+            continue
+        previous = paragraphs[index - 1] if index else None
+        if previous and previous.kind == "caption":
+            findings.append(paragraph)
+    return findings
+
+
+def decorative_dash_separator(text: str) -> re.Match[str] | None:
+    prose_lines: list[str] = []
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("|") and stripped.endswith("|"):
+            continue
+        if re.fullmatch(r"[-:|\s]+", stripped):
+            continue
+        prose_lines.append(raw)
+    return re.search(r"[—―]{3,}|(?<!-)-{3,}(?!-)", "\n".join(prose_lines))
+
+
 # --- AI pattern detection ---
 
 AI_CONNECTORS_ZH = [
@@ -66,6 +205,8 @@ CNKI_DIMENSIONS = (
 # --- tunable detection thresholds ---
 # A paragraph shorter than this many characters is ignored for coverage.
 MIN_PARAGRAPH_CHARS = 50
+# Chinese body paragraphs below this length should normally be merged or developed.
+MIN_BODY_PARAGRAPH_CHARS = 80
 # Matrix rows must cover at least this fraction of manuscript paragraphs.
 MIN_COVERAGE_RATIO = 0.5
 # Coverage is only enforced once the manuscript has more than this many paragraphs.
@@ -88,6 +229,9 @@ class HumanizeCheckResult:
     coverage_ratio: float = 0.0
     sentence_length_stddev: float = 0.0
     connector_density: float = 0.0
+    short_paragraphs: int = 0
+    emphasis_quotes: int = 0
+    figure_table_restatements: int = 0
     findings: list[str] = field(default_factory=list)
 
 
@@ -187,11 +331,36 @@ def check_matrix(matrix_path: Path, manuscript_text: str, lang: str) -> Humanize
             )
 
     # Check for long dash separators (common AI pattern)
-    dash_pattern = re.search(r"[—\-—―]{3,}", manuscript_text)
+    dash_pattern = decorative_dash_separator(manuscript_text)
     if dash_pattern:
         result.findings.append(
             "Long dash separators detected (e.g. '————'). "
             "These are a strong AI-generation signal — replace with section headings or blank lines."
+        )
+
+    short_paragraphs = short_body_paragraphs(manuscript_text, lang)
+    result.short_paragraphs = len(short_paragraphs)
+    for paragraph in short_paragraphs[:8]:
+        result.findings.append(
+            f"Short body paragraph at line {paragraph.line}: "
+            f"{len(_plain_text(paragraph.text))} chars (< {MIN_BODY_PARAGRAPH_CHARS}). "
+            f"Merge or develop it by argument relationship: {paragraph.text[:70]}"
+        )
+
+    quote_paragraphs = emphasis_quote_paragraphs(manuscript_text, lang)
+    result.emphasis_quotes = len(quote_paragraphs)
+    for paragraph in quote_paragraphs[:8]:
+        result.findings.append(
+            f"Possible emphasis-only Chinese quotes at line {paragraph.line}. "
+            f"Rewrite the sentence instead of mechanically deleting punctuation: {paragraph.text[:70]}"
+        )
+
+    restatements = figure_table_restatements(manuscript_text, lang)
+    result.figure_table_restatements = len(restatements)
+    for paragraph in restatements[:8]:
+        result.findings.append(
+            f"Figure/table restatement after caption at line {paragraph.line}. "
+            "Move the reading purpose before the figure/table and keep only a new inference after it."
         )
 
     result.ok = not result.findings
@@ -208,6 +377,9 @@ def to_markdown(result: HumanizeCheckResult) -> str:
         f"- Coverage: {result.coverage_ratio:.0%}",
         f"- Sentence length stddev: {result.sentence_length_stddev}",
         f"- Connector density: {result.connector_density}/1k chars",
+        f"- Short body paragraphs: {result.short_paragraphs}",
+        f"- Possible emphasis-only quotes: {result.emphasis_quotes}",
+        f"- Figure/table restatements: {result.figure_table_restatements}",
         f"- Status: {'PASS' if result.ok else 'FAIL'}",
         "",
         "## Findings",
@@ -239,7 +411,9 @@ def main() -> int:
     manuscript_text = ""
     final_paper = out_dir / "final_paper"
     if final_paper.is_dir():
-        for f in final_paper.glob("*.tex"):
+        markdown_files = sorted(final_paper.glob("*.md"))
+        source_files = markdown_files or sorted(final_paper.glob("*.tex"))
+        for f in source_files:
             manuscript_text += f.read_text(encoding="utf-8", errors="ignore") + "\n"
 
     result = check_matrix(matrix_path, manuscript_text, lang)
@@ -251,6 +425,9 @@ def main() -> int:
             "coverage": result.coverage_ratio,
             "sentence_stddev": result.sentence_length_stddev,
             "connector_density": result.connector_density,
+            "short_paragraphs": result.short_paragraphs,
+            "emphasis_quotes": result.emphasis_quotes,
+            "figure_table_restatements": result.figure_table_restatements,
             "findings": result.findings,
         }, ensure_ascii=False, indent=2))
     if args.markdown or not args.json:
