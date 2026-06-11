@@ -168,6 +168,61 @@ def figure_table_restatements(text: str, lang: str) -> list[ManuscriptParagraph]
     return findings
 
 
+def explanatory_colon_paragraphs(text: str, lang: str) -> list[ManuscriptParagraph]:
+    if lang != "zh":
+        return []
+    findings: list[ManuscriptParagraph] = []
+    for paragraph in manuscript_paragraphs(text):
+        if paragraph.kind != "body":
+            continue
+        if "：" in paragraph.text:
+            findings.append(paragraph)
+    return findings
+
+
+def question_style_paragraphs(text: str, lang: str) -> list[ManuscriptParagraph]:
+    if lang != "zh":
+        return []
+    question_pattern = re.compile(
+        r"[？?]|(?:需要|试图|旨在)(?:回答|讨论).{0,20}(?:如何|为何|什么|是否|能否)|"
+        r"回答.{0,40}(?:如何|为何|什么|是否|能否)|"
+        r"(?:问题|关键|核心)(?:在于|是).{0,8}(?:如何|为何|什么|是否|能否)|"
+        r"(?:如何|为何|能否|是否能够).{0,35}[，。；]"
+    )
+    return [
+        paragraph
+        for paragraph in manuscript_paragraphs(text)
+        if paragraph.kind == "body" and question_pattern.search(paragraph.text)
+    ]
+
+
+def _sentences_with_lines(text: str) -> list[tuple[int, str]]:
+    sentences: list[tuple[int, str]] = []
+    for paragraph in manuscript_paragraphs(text):
+        if paragraph.kind != "body":
+            continue
+        offset = 0
+        for sentence in re.split(r"(?<=[。！？!?；;])", paragraph.text):
+            sentence = sentence.strip()
+            if not sentence:
+                continue
+            line = paragraph.line + paragraph.text[:offset].count("\n")
+            sentences.append((line, sentence))
+            offset += len(sentence)
+    return sentences
+
+
+def adjacent_enumeration_pairs(text: str, lang: str) -> list[tuple[int, str, str]]:
+    if lang != "zh":
+        return []
+    sentences = _sentences_with_lines(text)
+    pairs: list[tuple[int, str, str]] = []
+    for (line, first), (_, second) in zip(sentences, sentences[1:]):
+        if first.count("、") >= MIN_ENUMERATION_DUNHAO and second.count("、") >= MIN_ENUMERATION_DUNHAO:
+            pairs.append((line, first, second))
+    return pairs
+
+
 def decorative_dash_separator(text: str) -> re.Match[str] | None:
     prose_lines: list[str] = []
     for raw in text.splitlines():
@@ -207,6 +262,10 @@ CNKI_DIMENSIONS = (
 MIN_PARAGRAPH_CHARS = 50
 # Chinese body paragraphs below this length should normally be merged or developed.
 MIN_BODY_PARAGRAPH_CHARS = 80
+# Two or more dunhao marks generally indicate a three-item-or-longer enumeration.
+MIN_ENUMERATION_DUNHAO = 2
+# At most two adjacent enumeration pairs may remain when technically necessary.
+MAX_ADJACENT_ENUMERATION_PAIRS = 2
 # Matrix rows must cover at least this fraction of manuscript paragraphs.
 MIN_COVERAGE_RATIO = 0.5
 # Coverage is only enforced once the manuscript has more than this many paragraphs.
@@ -232,6 +291,9 @@ class HumanizeCheckResult:
     short_paragraphs: int = 0
     emphasis_quotes: int = 0
     figure_table_restatements: int = 0
+    explanatory_colons: int = 0
+    question_style_paragraphs: int = 0
+    adjacent_enumeration_pairs: int = 0
     findings: list[str] = field(default_factory=list)
 
 
@@ -363,6 +425,35 @@ def check_matrix(matrix_path: Path, manuscript_text: str, lang: str) -> Humanize
             "Move the reading purpose before the figure/table and keep only a new inference after it."
         )
 
+    colon_paragraphs = explanatory_colon_paragraphs(manuscript_text, lang)
+    result.explanatory_colons = len(colon_paragraphs)
+    for paragraph in colon_paragraphs[:8]:
+        result.findings.append(
+            f"Explanatory Chinese colon in body text at line {paragraph.line}. "
+            f"Rewrite as naturally connected complete sentences: {paragraph.text[:70]}"
+        )
+
+    question_paragraphs = question_style_paragraphs(manuscript_text, lang)
+    result.question_style_paragraphs = len(question_paragraphs)
+    for paragraph in question_paragraphs[:8]:
+        result.findings.append(
+            f"Question-style academic wording at line {paragraph.line}. "
+            f"State the objective, basis, or conclusion directly: {paragraph.text[:70]}"
+        )
+
+    enumeration_pairs = adjacent_enumeration_pairs(manuscript_text, lang)
+    result.adjacent_enumeration_pairs = len(enumeration_pairs)
+    if len(enumeration_pairs) > MAX_ADJACENT_ENUMERATION_PAIRS:
+        for line, first, second in enumeration_pairs[:8]:
+            result.findings.append(
+                f"Adjacent dunhao enumerations at line {line}: rewrite one sentence into "
+                f"priority, causal, or progressive prose. {first[:35]} / {second[:35]}"
+            )
+        result.findings.append(
+            f"Adjacent dunhao-enumeration pairs = {len(enumeration_pairs)} "
+            f"(maximum allowed: {MAX_ADJACENT_ENUMERATION_PAIRS})."
+        )
+
     result.ok = not result.findings
     return result
 
@@ -380,6 +471,9 @@ def to_markdown(result: HumanizeCheckResult) -> str:
         f"- Short body paragraphs: {result.short_paragraphs}",
         f"- Possible emphasis-only quotes: {result.emphasis_quotes}",
         f"- Figure/table restatements: {result.figure_table_restatements}",
+        f"- Explanatory Chinese colons: {result.explanatory_colons}",
+        f"- Question-style paragraphs: {result.question_style_paragraphs}",
+        f"- Adjacent dunhao-enumeration pairs: {result.adjacent_enumeration_pairs}",
         f"- Status: {'PASS' if result.ok else 'FAIL'}",
         "",
         "## Findings",
@@ -428,6 +522,9 @@ def main() -> int:
             "short_paragraphs": result.short_paragraphs,
             "emphasis_quotes": result.emphasis_quotes,
             "figure_table_restatements": result.figure_table_restatements,
+            "explanatory_colons": result.explanatory_colons,
+            "question_style_paragraphs": result.question_style_paragraphs,
+            "adjacent_enumeration_pairs": result.adjacent_enumeration_pairs,
             "findings": result.findings,
         }, ensure_ascii=False, indent=2))
     if args.markdown or not args.json:

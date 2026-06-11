@@ -69,6 +69,17 @@ For Chinese academic writing, also enforce these structural rules:
   After a framework or process figure, do not start a separate paragraph with
   `图X所示`, `图X展示`, `表X表明`, or a node-by-node restatement. Keep only a
   new inference or transition after the figure/table.
+- Avoid explanatory Chinese colons in body prose. Do not use a colon to launch
+  a list, causal explanation, or reformulation; connect the clauses as complete
+  sentences instead. Colons in formulas, tables, metadata, and references are
+  exempt.
+- Avoid rhetorical or problem-framing questions such as `需要回答`, `能否`,
+  `如何`, and sentences ending in a question mark. State the teaching goal,
+  design basis, research task, or conclusion directly.
+- Treat a sentence with two or more dunhao marks (`、`) as an enumeration
+  sentence. Do not place two such sentences next to each other unless the
+  classification is indispensable. Across the full manuscript, retain no more
+  than two adjacent enumeration pairs.
 
 ## Verification
 
@@ -79,7 +90,9 @@ python scripts/humanize_check.py paper_rewriting_output --markdown --write
 Produces `paper_rewriting_output/humanize_report.md`. Checks matrix coverage,
 sentence-length distribution, connector density, short Chinese body
 paragraphs, possible emphasis-only quotation marks, and figure/table
-restatements. Findings include source line numbers when available.
+restatements. It also checks explanatory Chinese colons, question-style
+wording, and adjacent dunhao-enumeration pairs. Findings include source line
+numbers when available.
 
 ## Integration
 

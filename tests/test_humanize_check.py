@@ -11,8 +11,11 @@ from humanize_check import (
     check_matrix,
     count_connectors,
     decorative_dash_separator,
+    adjacent_enumeration_pairs,
     emphasis_quote_paragraphs,
+    explanatory_colon_paragraphs,
     figure_table_restatements,
+    question_style_paragraphs,
     short_body_paragraphs,
     to_markdown,
 )
@@ -114,6 +117,38 @@ class HumanizeCheckTests(unittest.TestCase):
 
     def test_decorative_em_dash_is_detected(self) -> None:
         self.assertIsNotNone(decorative_dash_separator("正文\n\n————\n\n下一段"))
+
+    def test_explanatory_colon_in_body_is_flagged_but_metadata_is_exempt(self) -> None:
+        text = (
+            "六类产出并非彼此独立：知识理解支撑方法选择，数据处理保证过程复现。\n\n"
+            "**关键词：** 教学改革；Python"
+        )
+        findings = explanatory_colon_paragraphs(text, "zh")
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].line, 1)
+
+    def test_question_style_wording_is_flagged(self) -> None:
+        text = (
+            "课程实践需要回答学生能够形成什么能力，以及教师能否获得有效证据。\n\n"
+            "本文直接说明课程目标、任务设计和评价依据。"
+        )
+        findings = question_style_paragraphs(text, "zh")
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].line, 1)
+
+    def test_adjacent_dunhao_enumerations_are_counted(self) -> None:
+        text = (
+            "课程资源包括数据、脚本、案例和模板。"
+            "学生提交代码、日志、图件和报告。"
+            "教师据此判断学习产出。"
+        )
+        findings = adjacent_enumeration_pairs(text, "zh")
+        self.assertEqual(len(findings), 1)
+        self.assertIn("课程资源", findings[0][1])
+
+    def test_single_dunhao_sentence_is_not_an_adjacent_pair(self) -> None:
+        text = "课程资源包括数据、脚本、案例和模板。学生提交综合报告。"
+        self.assertEqual(adjacent_enumeration_pairs(text, "zh"), [])
 
     def test_json_output(self) -> None:
         import json
