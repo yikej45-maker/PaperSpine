@@ -202,51 +202,6 @@ class IntakeWizardTests(unittest.TestCase):
             self.assertEqual(data["reference_paths"], ["references"])
             self.assertEqual(data["citation_target_count"], 30)
 
-    def test_no_interactive_can_configure_zotero_workflow(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            output_dir = Path(tmp)
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "src/scripts/intake_wizard.py",
-                    "--no-interactive",
-                    "--workflow",
-                    "rewrite_existing",
-                    "--scene",
-                    "journal",
-                    "--output-language",
-                    "zh",
-                    "--word-output",
-                    "docx",
-                    "--citation-backend",
-                    "zotero",
-                    "--word-citation-mode",
-                    "zotero_ready",
-                    "--zotero-collection",
-                    "交通GIS教改论文",
-                    "--zotero-import-path",
-                    "references.ris",
-                    "--zotero-pdf-path",
-                    "资料/重要",
-                    "--output-dir",
-                    str(output_dir),
-                ],
-                cwd=ROOT,
-                env={**os.environ, "PYTHONUTF8": "1"},
-                text=True,
-                encoding="utf-8",
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=False,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-            data = json.loads((output_dir / "paper_spine_config.json").read_text(encoding="utf-8"))
-            self.assertEqual(data["citation_backend"], "zotero")
-            self.assertEqual(data["word_citation_mode"], "zotero_ready")
-            self.assertEqual(data["zotero_collection"], "交通GIS教改论文")
-            self.assertEqual(data["zotero_import_paths"], ["references.ris"])
-            self.assertEqual(data["zotero_pdf_paths"], ["资料/重要"])
-
     def test_interactive_wizard_displays_menu_review_and_edit_ui(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_dir = Path(tmp)

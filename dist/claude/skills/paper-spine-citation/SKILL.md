@@ -19,8 +19,6 @@ Read `paper_rewriting_output/paper_spine_config.json`, especially:
 - `reference_mode`
 - `reference_paths`
 - `citation_target_count` defaulting to `20`
-- `citation_backend`, `zotero_collection`, `zotero_import_paths`, and
-  `zotero_pdf_paths` when Zotero exchange is requested
 - `materials_dir`
 - `draft_path`
 - `research_dossier.md`
@@ -71,18 +69,6 @@ Read `references/citation-support-bank.md` when detailed rules are needed.
 3. **Curation:** Select the final subset of verified, recent, and
    field-appropriate citations for the manuscript. Do not use unverified or
    mismatched citations in final writing until the user confirms them.
-4. **Zotero exchange (optional):** when `citation_backend=zotero`, run:
-   ```bash
-   python scripts/zotero_bridge.py paper_rewriting_output \
-     --collection "<article title>" \
-     --import-path references.ris \
-     --pdf-dir reference_pdfs \
-     --manuscript paper_rewriting_output/final_paper/main.tex
-   ```
-   Repeat `--import-path` and `--pdf-dir` as needed. The command merges
-   incrementally by DOI, citation key, then normalized title/year, and writes
-   `paper_rewriting_output/zotero/`. Import `references.ris` into the named
-   Zotero collection. Do not write directly into Zotero's SQLite database.
 
 ## Check
 

@@ -44,11 +44,6 @@ Required fields:
 | `official_urls` | list |
 | `special_requirements` | list |
 | `word_output` | `none`, `docx` |
-| `citation_backend` | `static`, `zotero` |
-| `word_citation_mode` | `static`, `zotero_ready`, `zotero_fields` |
-| `zotero_collection` | article-level collection name |
-| `zotero_import_paths` | list of `.ris` or `.bib` files |
-| `zotero_pdf_paths` | list of PDF folders |
 | `translation_package` | `none`, `zh` |
 | `reference_mode` | `local_first`, `specified_paths`, `web` |
 | `reference_paths` | list of local reference folders/files; default `["."]` |
@@ -103,20 +98,13 @@ Required fields:
 12. Always produce final LaTeX source. Compile PDF when a TeX engine is
     available. Markdown alone is not a final PaperSpine output.
 13. If `word_output` is `docx`, produce and check a Word version.
-14. If `citation_backend` is `zotero`, run `scripts/zotero_bridge.py` to
-    produce the article-scoped exchange package. Zotero remains the authority
-    for its local database and real Word citation fields; do not fabricate
-    Zotero fields or write directly into the Zotero database.
-15. Before rebuilding or editing a Word file in `zotero_fields` mode, run
-    `scripts/zotero_guard.py`. If dynamic fields exist, preserve that DOCX and
-    make local edits instead of replacing the whole document.
-16. If `output_language` is `en` and `translation_package` is `zh`, use
+14. If `output_language` is `en` and `translation_package` is `zh`, use
     `paper-spine-translate` to produce the complete `translation_zh/` package.
     Run `python scripts/translate_guard.py paper_rewriting_output --markdown --write`
     and require PASS. The translation package must cover every required
     intermediate and final artifact with row-by-row translation of large
     tabular files. Summaries are not acceptable.
-17. Use `paper-spine-audit` before declaring the work complete.
+15. Use `paper-spine-audit` before declaring the work complete.
 
 If another skill is unavailable, follow the referenced workflow locally and
 produce the same artifacts.
@@ -165,10 +153,6 @@ Final artifacts:
 - `final_paper/main.tex`
 - `final_paper/paper.pdf` when a TeX compiler is available
 - `final_paper/paper.docx` and `word_report.md` when Word output is requested
-- `zotero/` exchange package when `citation_backend` is `zotero`
-- `final_paper/paper_zotero_ready.docx` in `zotero_ready` mode
-- `final_paper/paper_zotero.docx` plus `zotero_field_report.md` in
-  `zotero_fields` mode
 - `translation_zh/` when English output requests a Chinese translation package
 
 ## Writing Rationale Matrix Requirement
@@ -227,3 +211,4 @@ keyboard UI directly inside the chat input box, so the real terminal TUI is the
 supported interactive path. Use native structured questions only when the host
 exposes them reliably in the current session. Use chat fallback only when
 terminal execution is impossible.
+

@@ -59,23 +59,6 @@ FINAL_WORD = (
     "final_paper/paper.docx",
     "word_report.md",
 )
-ZOTERO_PACKAGE = (
-    "zotero/references.ris",
-    "zotero/references.bib",
-    "zotero/references.json",
-    "zotero/citation_map.json",
-    "zotero/pdf_attachment_map.csv",
-    "zotero/missing_metadata.csv",
-    "zotero/zotero_import_guide.md",
-    "zotero/zotero_update_report.md",
-)
-ZOTERO_READY_WORD = (
-    "final_paper/paper_zotero_ready.docx",
-)
-ZOTERO_FIELDS_WORD = (
-    "final_paper/paper_zotero.docx",
-    "zotero_field_report.md",
-)
 TRANSLATION_COMMON = (
     "translation_zh/manifest.md",
     "translation_zh/translation_coverage.md",
@@ -273,14 +256,6 @@ def config_requests_translation(config: dict[str, object]) -> bool:
     return language == "en" and package == "zh"
 
 
-def config_requests_zotero(config: dict[str, object]) -> bool:
-    return str(config.get("citation_backend") or "").lower() == "zotero"
-
-
-def word_citation_mode(config: dict[str, object]) -> str:
-    return str(config.get("word_citation_mode") or "static").lower()
-
-
 def required_artifacts(
     workflow: str,
     output_dir: Path,
@@ -304,14 +279,6 @@ def required_artifacts(
         word_policy == "auto" and (word_exists or config_requests_word(config))
     ):
         items.extend(FINAL_WORD)
-
-    if config_requests_zotero(config):
-        items.extend(ZOTERO_PACKAGE)
-        mode = word_citation_mode(config)
-        if mode == "zotero_ready":
-            items.extend(ZOTERO_READY_WORD)
-        elif mode == "zotero_fields":
-            items.extend(ZOTERO_FIELDS_WORD)
 
     translation_required = config_requests_translation(config)
     if translation_required:
@@ -659,3 +626,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

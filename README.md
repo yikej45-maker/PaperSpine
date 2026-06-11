@@ -254,11 +254,6 @@ python scripts/paperspine_update.py --yes
 python scripts/paperspine_update.py --check-only
 ```
 
-使用个人 Zotero 分支时，请按
-[`PERSONAL_ZOTERO_WORKFLOW.md`](PERSONAL_ZOTERO_WORKFLOW.md)中的
-“更新上游、合并个人分支、重新安装”流程操作。官方更新 skill 会安装官方发行包，
-可能临时覆盖个人构建，但不会删除 Git 分支中的个人代码。
-
 ## 本地参考文献读取
 
 参考材料获取不再只依赖网络。配置字段 `reference_mode` 控制 PaperSpine 如何开始文献和样例读取：
@@ -280,44 +275,6 @@ python src/scripts/reference_inventory.py . --output-dir paper_rewriting_output 
 ```
 
 PaperSpine 可以读取用户提供的 PDF、下载论文、BibTeX/RIS、模板、笔记、学校或竞赛文档。它不能绕过付费墙或私有数据库权限。
-
-## Zotero 个人工作流
-
-个人分支可通过以下配置生成文章级 Zotero 交换包：
-
-```json
-{
-  "citation_backend": "zotero",
-  "word_citation_mode": "zotero_ready",
-  "zotero_collection": "文章题名",
-  "zotero_import_paths": ["references.ris"],
-  "zotero_pdf_paths": ["资料/重要"]
-}
-```
-
-生成交换包：
-
-```powershell
-python src/scripts/zotero_bridge.py paper_rewriting_output `
-  --collection "文章题名" `
-  --import-path references.ris `
-  --pdf-dir "资料/重要" `
-  --manuscript paper_rewriting_output/final_paper/main.tex
-```
-
-输出位于 `paper_rewriting_output/zotero/`，包括 RIS、BibTeX、引用键映射、
-PDF 附件映射、缺失元数据和增量更新报告。后期新增文献时，从 Zotero 或知网
-导出新的 RIS/BibTeX，再运行同一命令；脚本按 DOI、Citation Key、题名与年份
-去重，只报告新增条目。
-
-Zotero 数据库和真实 Word 动态字段仍由 Zotero App/Word 插件管理。检测字段：
-
-```powershell
-python src/scripts/zotero_guard.py paper_rewriting_output/final_paper/paper_zotero.docx --require-fields
-```
-
-检测到动态字段后，不应重新生成整份 Word，否则字段会丢失。应保留
-`paper_zotero.docx`并采用局部编辑，再由 Zotero `Refresh`更新编号与文献表。
 
 ## 引用支持库
 
@@ -396,15 +353,6 @@ paper_rewriting_output/
     figures/
     paper.docx              # 可选 Word 输出
     paper.pdf               # 本机有 LaTeX 编译器时生成
-  zotero/                   # citation_backend=zotero 时生成
-    references.ris
-    references.bib
-    references.json
-    citation_map.json
-    pdf_attachment_map.csv
-    missing_metadata.csv
-    zotero_import_guide.md
-    zotero_update_report.md
   translation_package/       # 英文输出时可选
 ```
 
@@ -436,12 +384,6 @@ python src/scripts/latex_guard.py paper_rewriting_output/final_paper/main.tex --
 
 ```powershell
 python src/scripts/word_guard.py paper_rewriting_output/final_paper/paper.docx --markdown
-```
-
-检查 Zotero 动态字段：
-
-```powershell
-python src/scripts/zotero_guard.py paper_rewriting_output/final_paper/paper_zotero.docx --markdown
 ```
 
 检查本地参考材料索引：

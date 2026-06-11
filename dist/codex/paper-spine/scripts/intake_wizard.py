@@ -19,8 +19,6 @@ TIERS = ("flash", "pro")
 LANGUAGES = ("en", "zh")
 UI_LANGUAGES = ("zh", "en")
 WORD_OUTPUTS = ("none", "docx")
-CITATION_BACKENDS = ("static", "zotero")
-WORD_CITATION_MODES = ("static", "zotero_ready", "zotero_fields")
 TRANSLATION_PACKAGES = ("none", "zh")
 REFERENCE_MODES = ("local_first", "specified_paths", "web")
 HUMANIZE_TIERS = ("none", "light", "medium", "heavy")
@@ -33,8 +31,6 @@ CHOICE_FIELDS = {
     "tier": TIERS,
     "output_language": LANGUAGES,
     "word_output": WORD_OUTPUTS,
-    "citation_backend": CITATION_BACKENDS,
-    "word_citation_mode": WORD_CITATION_MODES,
     "translation_package": TRANSLATION_PACKAGES,
     "reference_mode": REFERENCE_MODES,
     "humanize_tier": HUMANIZE_TIERS,
@@ -48,11 +44,6 @@ FIELD_ORDER = (
     "tier",
     "output_language",
     "word_output",
-    "citation_backend",
-    "word_citation_mode",
-    "zotero_collection",
-    "zotero_import_paths",
-    "zotero_pdf_paths",
     "translation_package",
     "target_name",
     "draft_path",
@@ -90,15 +81,6 @@ CHOICE_HELP = {
     "word_output": {
         "none": ("不额外生成 Word", "Do not generate Word"),
         "docx": ("生成并检查 Word 文件", "Generate and check DOCX"),
-    },
-    "citation_backend": {
-        "static": ("静态参考文献，不连接 Zotero", "Static references without Zotero exchange"),
-        "zotero": ("生成 Zotero 文章级交换包", "Generate an article-scoped Zotero exchange package"),
-    },
-    "word_citation_mode": {
-        "static": ("Word 使用普通文本引文", "Word uses static citation text"),
-        "zotero_ready": ("输出供 Zotero 插件接管的 Word", "Output Word prepared for Zotero takeover"),
-        "zotero_fields": ("保护已有 Zotero 动态字段", "Preserve existing Zotero dynamic fields"),
     },
     "translation_package": {
         "none": ("不翻译", "Do not translate"),
@@ -141,11 +123,6 @@ LABELS = {
         "tier": "调研深度",
         "output_language": "最终输出语言",
         "word_output": "Word 版本",
-        "citation_backend": "文献管理方式",
-        "word_citation_mode": "Word 引文模式",
-        "zotero_collection": "Zotero 文章分类",
-        "zotero_import_paths": "Zotero RIS/BibTeX 导入路径",
-        "zotero_pdf_paths": "Zotero PDF 检索路径",
         "translation_package": "生成英文产物后是否翻译",
         "ui_language": "界面语言",
         "humanize_tier": "降 AI 痕迹",
@@ -197,11 +174,6 @@ LABELS = {
         "tier": "Research tier",
         "output_language": "Final output language",
         "word_output": "Word output",
-        "citation_backend": "Citation backend",
-        "word_citation_mode": "Word citation mode",
-        "zotero_collection": "Zotero article collection",
-        "zotero_import_paths": "Zotero RIS/BibTeX import paths",
-        "zotero_pdf_paths": "Zotero PDF search paths",
         "translation_package": "Translate after English output",
         "ui_language": "UI language",
         "humanize_tier": "AI humanization",
@@ -258,11 +230,6 @@ class PaperSpineConfig:
     citation_target_count: int
     special_requirements: list[str]
     word_output: str
-    citation_backend: str
-    word_citation_mode: str
-    zotero_collection: str
-    zotero_import_paths: list[str]
-    zotero_pdf_paths: list[str]
     translation_package: str
     humanize_tier: str
     detection_platform: str
@@ -282,11 +249,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-language", choices=LANGUAGES)
     parser.add_argument("--ui-language", choices=UI_LANGUAGES)
     parser.add_argument("--word-output", choices=WORD_OUTPUTS, default="none")
-    parser.add_argument("--citation-backend", choices=CITATION_BACKENDS, default="static")
-    parser.add_argument("--word-citation-mode", choices=WORD_CITATION_MODES, default="static")
-    parser.add_argument("--zotero-collection", default="")
-    parser.add_argument("--zotero-import-path", action="append", default=[])
-    parser.add_argument("--zotero-pdf-path", action="append", default=[])
     parser.add_argument("--translation-package", choices=TRANSLATION_PACKAGES, default="none")
     parser.add_argument("--target-name", default="")
     parser.add_argument("--materials-dir", default="")
@@ -759,10 +721,7 @@ def edit_field(config: PaperSpineConfig, field: str, classic: bool = False) -> N
     answer = safe_input("> ")
     if not answer:
         return
-    if field in {
-        "official_urls", "special_requirements", "reference_paths",
-        "zotero_import_paths", "zotero_pdf_paths",
-    }:
+    if field in {"official_urls", "special_requirements", "reference_paths"}:
         setattr(config, field, split_items(answer))
     elif field == "citation_target_count":
         try:
@@ -785,14 +744,6 @@ def normalize_config(config: PaperSpineConfig) -> None:
         config.reference_mode = "local_first"
     if not config.reference_paths:
         config.reference_paths = ["."]
-    if config.citation_backend != "zotero":
-        config.word_citation_mode = "static"
-        config.zotero_import_paths = []
-        config.zotero_pdf_paths = []
-    else:
-        config.zotero_collection = config.zotero_collection or config.target_name or "PaperSpine Article"
-        if config.word_output == "none":
-            config.word_citation_mode = "static"
     config.citation_target_count = max(1, int(config.citation_target_count or 20))
 
 
@@ -1109,11 +1060,6 @@ def base_config_from_args(args: argparse.Namespace, ui_language: str) -> PaperSp
         citation_target_count=max(1, args.citation_target_count),
         special_requirements=list(args.special_requirement),
         word_output=args.word_output,
-        citation_backend=args.citation_backend,
-        word_citation_mode=args.word_citation_mode,
-        zotero_collection=args.zotero_collection or args.target_name,
-        zotero_import_paths=list(args.zotero_import_path),
-        zotero_pdf_paths=list(args.zotero_pdf_path),
         translation_package=translation_package,
         humanize_tier=args.humanize_tier,
         detection_platform=args.detection_platform,
@@ -1121,7 +1067,6 @@ def base_config_from_args(args: argparse.Namespace, ui_language: str) -> PaperSp
     )
     if not args.no_interactive:
         auto_config_project(config, args)
-    normalize_config(config)
     return config
 
 
